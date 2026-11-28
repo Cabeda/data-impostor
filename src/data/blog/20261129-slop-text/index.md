@@ -1,6 +1,7 @@
 ---
 title: "Slop just raised the bar"
 pubDate: 2026-11-29
+mastodonUrl: https://mastodon.social/@jecabeda/117696580015441286
 tags:
   - ai
   - slop
