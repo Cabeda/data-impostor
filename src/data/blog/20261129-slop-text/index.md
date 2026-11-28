@@ -1,6 +1,6 @@
 ---
 title: "Slop just raised the bar"
-pubDate: 2026-11-27
+pubDate: 2026-11-29
 tags:
   - ai
   - slop
