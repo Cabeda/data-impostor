@@ -9,7 +9,7 @@ import ReadingDiary from "../../components/ReadingDiary.astro";
 import { groupReadingEntries } from "../../lib/reading-diary";
 
 export async function getStaticPaths() {
-  const allPosts = await getCollection("reads");
+  const allPosts = await getCollection({ name: "reads", content: false });
   const years = [...new Set(allPosts.map((post) => post.data.pubDate.getFullYear()))];
   return years.map((year) => ({ params: { year: String(year) } }));
 }

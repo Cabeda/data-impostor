@@ -1,7 +1,7 @@
 ---
 // Selected inline discovery layout, progressively enhanced on the client.
-import type { CollectionEntry } from "astro:content";
-interface Props { posts: CollectionEntry<"blog">[] }
+import type { CollectionEntryWithoutContent } from "astro:content";
+interface Props { posts: CollectionEntryWithoutContent<"blog">[] }
 const { posts } = Astro.props;
 const records = posts.map((p) => ({ id: p.id, title: p.data.title, description: p.data.description || '', tags: p.data.tags || [], date: p.data.pubDate.toISOString().slice(0, 10) }));
 const counts = new Map<string, number>();

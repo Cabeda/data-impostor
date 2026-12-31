@@ -2,13 +2,19 @@
 import BaseHead from "../../components/BaseHead.astro";
 import Footer from "../../components/Footer.astro";
 import Header from "../../components/Header.astro";
-import { getCollection } from "astro:content";
+import { getCollection, getCollectionsMetadata, type CollectionMetadataWith } from "astro:content";
 import { SITE_DESCRIPTION, SITE_TITLE } from "../../consts";
 import { ClientRouter } from "astro:transitions";
 
-const blogposts = await getCollection("blog");
+const taggable = (await getCollectionsMetadata()).filter(
+  (collection): collection is CollectionMetadataWith<{ taggable: true }, "build-time"> =>
+    collection.type === "build-time" && collection.descriptors.taggable === true,
+);
+const posts = (await Promise.all(
+  taggable.map((collection) => getCollection({ name: collection.name, content: false })),
+)).flat();
 
-const tags = [...new Set(blogposts.map((post) => post.data.tags).flat())];
+const tags = [...new Set(posts.map((post) => post.data.tags).flat())];
 ---
 
 <!doctype html>

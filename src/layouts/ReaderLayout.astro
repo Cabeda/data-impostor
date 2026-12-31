@@ -1,5 +1,5 @@
 ---
-import type { CollectionEntry } from "astro:content";
+import type { CollectionEntry, CollectionEntryWithoutContent } from "astro:content";
 import { getImage } from "astro:assets";
 import BaseHead from "../components/BaseHead.astro";
 import Footer from "../components/Footer.astro";
@@ -19,8 +19,8 @@ interface Heading {
 interface Props {
   post: CollectionEntry<"blog">;
   headings: Heading[];
-  prev?: CollectionEntry<"blog"> | null;
-  next?: CollectionEntry<"blog"> | null;
+  prev?: CollectionEntryWithoutContent<"blog"> | null;
+  next?: CollectionEntryWithoutContent<"blog"> | null;
 }
 
 const { post, headings, prev: prevPost, next: nextPost } = Astro.props;

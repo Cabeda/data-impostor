@@ -7,7 +7,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../../consts";
 import { getCollection } from "astro:content";
 import { ClientRouter } from "astro:transitions";
 
-const posts = (await getCollection("blog")).sort(
+const posts = (await getCollection({ name: "blog", content: false })).sort(
   (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime(),
 );
 ---

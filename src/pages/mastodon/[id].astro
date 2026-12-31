@@ -6,7 +6,7 @@ import Footer from '../../components/Footer.astro';
 import MastodonComments from '../../components/MastodonComments.astro';
 
 export async function getStaticPaths() {
-  const posts = await getCollection('mastodon');
+  const posts = await getCollection({ name: 'mastodon', content: false });
   return posts.map((post) => ({
     params: { id: post.id },
     props: { post },

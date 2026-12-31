@@ -1,5 +1,6 @@
 import { defineConfig } from 'astro/config';
 import mdx from '@astrojs/mdx';
+import { napiImageService } from '@astrojs/image-napi';
 
 import sitemap from '@astrojs/sitemap';
 
@@ -17,6 +18,8 @@ export default defineConfig({
 	session: false,
 	experimental: {
 		incrementalBuild: true,
+		collectionStorageDrivers: true,
+		collectionMetadata: true,
 	},
 	integrations: [mdx(
 		{
@@ -31,7 +34,13 @@ export default defineConfig({
 			remarkRehype: { footnoteLabel: 'Footnotes' },
 		}
 	), sitemap()],
+	vite: {
+		// The image service is bundled into the server output; keep its native
+		// Rust binding external so Vite does not try to parse the .node binary.
+		resolve: { external: ['@napi-rs/image'] },
+	},
 	image: {
+		service: napiImageService(),
 		responsiveStyles: false,
 		remotePatterns: [
 			{

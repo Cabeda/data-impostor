@@ -7,9 +7,9 @@ import { getCollection } from "astro:content";
 import { ClientRouter } from "astro:transitions";
 import { latestContents } from "../lib/home-shelf.ts";
 
-const blogposts = await getCollection("blog");
+const blogposts = await getCollection({ name: "blog", content: false });
 const reads = await getCollection("reads");
-const mastodon = await getCollection("mastodon");
+const mastodon = await getCollection({ name: "mastodon", content: false });
 
 const latestPost = [...blogposts].sort(
   (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime(),

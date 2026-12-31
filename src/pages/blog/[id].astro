@@ -1,9 +1,9 @@
 ---
-import { type CollectionEntry, getCollection, render } from "astro:content";
+import { type CollectionEntryWithoutContent, getCollection, getEntry, render } from "astro:content";
 import ReaderLayout from "../../layouts/ReaderLayout.astro";
 
 export async function getStaticPaths() {
-  const blogposts = await getCollection("blog");
+  const blogposts = await getCollection({ name: "blog", content: false });
   const sorted = [...blogposts].sort(
     (a, b) => a.data.pubDate.getTime() - b.data.pubDate.getTime()
   );
@@ -13,14 +13,19 @@ export async function getStaticPaths() {
     const next = idx < sorted.length - 1 ? sorted[idx + 1] : null;
     return {
       params: { id: post.id },
-      props: { post, prev, next },
+      props: { prev, next },
       cacheKey: post.digest,
     };
   });
 }
-type Props = { post: CollectionEntry<"blog">; prev: CollectionEntry<"blog"> | null; next: CollectionEntry<"blog"> | null };
+type Props = {
+  prev: CollectionEntryWithoutContent<"blog"> | null;
+  next: CollectionEntryWithoutContent<"blog"> | null;
+};
 
-const { post, prev, next } = Astro.props;
+const { prev, next } = Astro.props;
+const post = await getEntry("blog", Astro.params.id!);
+if (!post) throw new Error(`Missing blog entry: ${Astro.params.id}`);
 const { Content, headings } = await render(post);
 ---
 

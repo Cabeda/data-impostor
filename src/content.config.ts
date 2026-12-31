@@ -5,6 +5,7 @@ import { mastodonLoader } from "./loaders/mastodon.js";
 import { identityGlob } from "./lib/identity-loader.ts";
 
 const blog = defineCollection({
+    descriptors: { taggable: true },
     // .mdx stays out: its PyScript demo needs a worker-mode terminal, which
     // cross-origin isolation alone did not start. The file is repaired and
     // ready; the component is the blocker, not the glob.
