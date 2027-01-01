@@ -83,6 +83,19 @@ const diary = shelf.find(item => item.kind === "Reading");
         text-shadow: 0 1px 0 rgba(0, 0, 0, 0.04);
         overflow: visible;
       }
+      .name-replay {
+        border: 0;
+        padding: 0;
+        background: transparent;
+        font: inherit;
+        letter-spacing: inherit;
+        color: inherit;
+        text-shadow: inherit;
+        cursor: pointer;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .name-replay { cursor: default; }
+      }
       .home-title .ink {
         display: inline-block;
         white-space: nowrap;
@@ -108,6 +121,14 @@ const diary = shelf.find(item => item.kind === "Reading");
           animation: caret var(--hold) linear var(--at);
         }
         .ink::before { left: 0; --at: 0ms; }
+        .ink[data-erasing] .ink-char,
+        .ink[data-erasing]::before,
+        .ink[data-erasing] .ink-char::after {
+          animation: none;
+        }
+        .ink[data-erasing] [data-erased] { opacity: 0; }
+        .ink[data-erasing][data-caret]::before,
+        .ink[data-erasing] [data-caret]::after { opacity: 1; }
         .ink-char:last-child::after {
           animation: caret-rest 1250ms linear var(--at);
         }
@@ -280,9 +301,11 @@ const diary = shelf.find(item => item.kind === "Reading");
       <section class="home-hero" aria-labelledby="home-title">
         <div class="home-copy">
           <h1 id="home-title" class="home-title" aria-label={name}>
+            <button type="button" class="name-replay" aria-label="Retype José Cabeda">
             <span class="ink" style={`--hold:${strokes[0]}ms`}>{Array.from(name).map((char, i) => (
               <span class="ink-char" style={`--at:${strokes[i]}ms;--hold:${(strokes[i + 1] ?? strokes[i]) - strokes[i]}ms`}>{char}</span>
             ))}</span>
+            </button>
           </h1>
           <p class="home-lede">
             A nerd, reader and fan of francesinhas. Oh, and data engineer.
@@ -333,6 +356,36 @@ const diary = shelf.find(item => item.kind === "Reading");
     </main>
     <script>
       import "../scripts/library";
+
+      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const wait = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+      document.addEventListener("click", async event => {
+        if (!(event.target instanceof Element)) return;
+        const ink = event.target.closest(".name-replay")?.querySelector<HTMLElement>(".ink");
+        if (!ink || ink.hasAttribute("data-erasing") || reducedMotion.matches) return;
+        const letters = Array.from(ink.querySelectorAll<HTMLElement>(".ink-char"));
+        let remaining = letters.filter(letter => getComputedStyle(letter).opacity === "1").length;
+        ink.setAttribute("data-erasing", "");
+        letters.slice(remaining).forEach(letter => letter.setAttribute("data-erased", ""));
+
+        try {
+          while (remaining > 0 && ink.isConnected && !reducedMotion.matches) {
+            const letter = letters[remaining - 1];
+            letter.setAttribute("data-caret", "");
+            await wait(letter.textContent === " " ? 110 : 45);
+            letter.removeAttribute("data-caret");
+            letter.setAttribute("data-erased", "");
+            remaining--;
+          }
+          ink.setAttribute("data-caret", "");
+          if (ink.isConnected && !reducedMotion.matches) await wait(140);
+        } finally {
+          ink.removeAttribute("data-caret");
+          letters.forEach(letter => letter.removeAttribute("data-erased"));
+          ink.removeAttribute("data-erasing");
+        }
+      });
     </script>
   </body>
 </html>
