@@ -6,6 +6,11 @@ import { getCollection, getEntry } from "astro:content";
 import { ClientRouter } from "astro:transitions";
 import { latestContents } from "../lib/home-shelf.ts";
 
+// Absolute keystroke times keep the letters and caret on one CSS timeline.
+// A short hesitation before é, then a breath before the capital C.
+const name = "José Cabeda";
+const strokes = [180, 277, 350, 501, 587, 794, 889, 969, 1085, 1167, 1264];
+
 const blogposts = await getCollection({ name: "blog", content: false });
 const reads = await getCollection("reads");
 
@@ -31,15 +36,6 @@ const diary = shelf.find(item => item.kind === "Reading");
       image={latestPost?.data.heroImage?.src}
     />
     <link rel="preload" href="/fonts/la-belle-aurore.woff2" as="font" type="font/woff2" crossorigin />
-    <style>
-      @font-face {
-        font-family: "Diary Ink";
-        src: url("/fonts/la-belle-aurore.woff2") format("woff2");
-        font-weight: 400;
-        font-style: normal;
-        font-display: swap;
-      }
-    </style>
     <ClientRouter />
     <style is:global>
       @font-face {
@@ -47,7 +43,7 @@ const diary = shelf.find(item => item.kind === "Reading");
         src: url("/fonts/la-belle-aurore.woff2") format("woff2");
         font-weight: 400;
         font-style: normal;
-        font-display: swap;
+        font-display: optional;
       }
       body.home-page {
         min-height: 100svh;
@@ -92,34 +88,40 @@ const diary = shelf.find(item => item.kind === "Reading");
         white-space: nowrap;
         overflow: visible;
       }
-      .home-title .ink-char {
-        display: inline-block;
-        opacity: 0;
-        animation: ink-char 140ms ease-out forwards;
-        animation-delay: calc(var(--i) * 105ms + 180ms);
+      @media (prefers-reduced-motion: no-preference) {
+        .ink, .ink-char { position: relative; }
+        /* Keep the final text in flow. Only opacity changes during typing. */
+        .ink-char {
+          display: inline-block;
+          white-space: pre;
+          animation: keystroke var(--at) steps(1, end) backwards;
+        }
+        .ink::before, .ink-char::after {
+          content: "";
+          position: absolute;
+          bottom: 0.39em;
+          left: calc(100% + 0.035em);
+          height: 0.76em;
+          width: 2px;
+          background: var(--accent);
+          opacity: 0;
+          animation: caret var(--hold) linear var(--at);
+        }
+        .ink::before { left: 0; --at: 0ms; }
+        .ink-char:last-child::after {
+          animation: caret-rest 1250ms linear var(--at);
+        }
       }
-      @keyframes ink-char {
-        from { opacity: 0; transform: translateY(2px); }
-        to { opacity: 1; transform: translateY(0); }
+      @keyframes keystroke {
+        from { opacity: 0; }
+        to { opacity: 1; }
       }
-      .home-title .ink-cursor {
-        display: inline-block;
-        width: 2px;
-        height: 0.72em;
-        margin-left: 0.04em;
-        vertical-align: -0.06em;
-        background: var(--accent);
-        opacity: 0;
-        animation: ink-cursor 1s steps(1) infinite;
-        animation-delay: calc(11 * 105ms + 180ms + 140ms);
+      @keyframes caret {
+        from, to { opacity: 1; }
       }
-      @keyframes ink-cursor {
-        0%, 55% { opacity: 1; }
-        56%, 100% { opacity: 0; }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        .home-title .ink-char { opacity: 1; animation: none; transform: none; }
-        .home-title .ink-cursor { display: none; }
+      @keyframes caret-rest {
+        0%, 30%, 57%, 77% { opacity: 1; }
+        32%, 55%, 100% { opacity: 0; }
       }
       .home-lede {
         max-width: 42ch;
@@ -226,7 +228,7 @@ const diary = shelf.find(item => item.kind === "Reading");
         from { opacity: 0; transform: translateY(10px); }
         to { opacity: 1; transform: none; }
       }
-      html[data-book-intro="full"] .home-copy,
+      html[data-book-intro="full"] .home-copy > :not(.home-title),
       html[data-book-intro="full"] .home-contents {
         animation: home-reveal 700ms cubic-bezier(0.22, 0.8, 0.2, 1) both;
       }
@@ -277,15 +279,10 @@ const diary = shelf.find(item => item.kind === "Reading");
     <main class="home-main">
       <section class="home-hero" aria-labelledby="home-title">
         <div class="home-copy">
-          <h1 id="home-title" class="home-title">
-            <span class="ink">
-              {
-                Array.from("José Cabeda").map((char, i) => (
-                  <span class="ink-char" style={`--i:${i}`}>{char === " " ? "\u00A0" : char}</span>
-                ))
-              }
-              <span class="ink-cursor" aria-hidden="true"></span>
-            </span>
+          <h1 id="home-title" class="home-title" aria-label={name}>
+            <span class="ink" style={`--hold:${strokes[0]}ms`}>{Array.from(name).map((char, i) => (
+              <span class="ink-char" style={`--at:${strokes[i]}ms;--hold:${(strokes[i + 1] ?? strokes[i]) - strokes[i]}ms`}>{char}</span>
+            ))}</span>
           </h1>
           <p class="home-lede">
             A nerd, reader and fan of francesinhas. Oh, and data engineer.
