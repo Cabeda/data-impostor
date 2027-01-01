@@ -5,7 +5,6 @@ interface Elements {
   hero: HTMLElement | null;
   sheet: HTMLElement | null;
   contentsToggle: HTMLElement | null;
-  track: HTMLElement | null;
   article: HTMLElement | null;
   headings: HTMLElement[];
   links: HTMLElement[];
@@ -20,7 +19,7 @@ let elements: Elements | null = null;
 let started = false;
 let ticking = false;
 let currentChapter = -1;
-let lastStripChapter = -1;
+let previousY = 0;
 let lastFocus: HTMLElement | null = null;
 
 function query(): Elements {
@@ -31,7 +30,6 @@ function query(): Elements {
     hero,
     sheet: document.querySelector<HTMLElement>("[data-contents-sheet]"),
     contentsToggle: document.querySelector<HTMLElement>("[data-contents-toggle]"),
-    track: document.querySelector<HTMLElement>(".chapter-track"),
     article,
     headings: article ? Array.from(article.querySelectorAll<HTMLElement>("h2")) : [],
     links: Array.from(document.querySelectorAll<HTMLElement>("[data-chapter-link]")),
@@ -46,7 +44,7 @@ function query(): Elements {
 function bind() {
   elements = query();
   currentChapter = -1;
-  lastStripChapter = -1;
+  previousY = window.scrollY;
   document.body.style.overflow = "";
   onScroll();
 }
@@ -58,23 +56,9 @@ function scrollProgress(el: Elements): number {
   return Math.min(1, Math.max(0, (window.innerHeight * 0.35 - rect.top) / total));
 }
 
-function centerStrip(el: Elements) {
-  if (!el.track || currentChapter === lastStripChapter) return;
-  lastStripChapter = currentChapter;
-  const active = el.track.querySelector<HTMLElement>(".is-current");
-  if (!active) return;
-  const trackRect = el.track.getBoundingClientRect();
-  const activeRect = active.getBoundingClientRect();
-  const target =
-    el.track.scrollLeft +
-    (activeRect.left - trackRect.left) -
-    (trackRect.width - activeRect.width) / 2;
-  el.track.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
-}
-
 function onScroll() {
   const el = elements;
-  if (!el?.article || el.headings.length === 0) return;
+  if (!el?.article) return;
 
   // Read pass: all measurements before any writes.
   const progress = scrollProgress(el);
@@ -90,15 +74,23 @@ function onScroll() {
   el.minutesLeft.forEach((node) => {
     node.textContent = minutes;
   });
+  if (el.header) {
+    el.header.dataset.solid = String(solid);
+    const y = window.scrollY;
+    if (y < 100 || Math.abs(y - previousY) > 12) {
+      el.header.toggleAttribute("data-immersive", y > 100 && y > previousY &&
+        !el.header.querySelector("details[open], [aria-expanded=true]"));
+      previousY = y;
+    }
+  }
+  if (currentChapter === index) return;
   el.labels.forEach((node) => {
     node.textContent = `${String(index + 1).padStart(2, "0")} · ${el.headings[index]?.textContent ?? ""}`;
   });
   el.links.forEach((link) => {
     link.classList.toggle("is-current", Number(link.dataset.chapterLink) === index);
   });
-  if (el.header) el.header.dataset.solid = String(solid);
   currentChapter = index;
-  centerStrip(el);
 }
 
 function requestScroll() {
@@ -115,6 +107,7 @@ function openSheet() {
   if (!el?.sheet) return;
   lastFocus = document.activeElement as HTMLElement;
   el.sheet.classList.add("is-open");
+  el.header?.removeAttribute("data-immersive");
   el.sheet.setAttribute("aria-hidden", "false");
   el.contentsToggle?.setAttribute("aria-expanded", "true");
   document.body.style.overflow = "hidden";
@@ -138,6 +131,10 @@ function toggleSheet() {
 
 function onClick(event: MouseEvent) {
   const target = event.target as HTMLElement;
+  if (target.closest("#post-content") && !target.closest("a, button, input, summary, select") &&
+      !document.documentElement.dataset.listen && window.getSelection()?.isCollapsed) {
+    elements?.header?.toggleAttribute("data-immersive");
+  }
   if (target.closest("[data-contents-close]")) return closeSheet();
   if (target.closest("[data-contents-toggle]")) return toggleSheet();
   if (target.closest("[data-chapter-link]")) closeSheet();
@@ -150,10 +147,22 @@ function onClick(event: MouseEvent) {
 
 function onKeydown(event: KeyboardEvent) {
   const target = event.target as HTMLElement;
+  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  const sheet = elements?.sheet;
+  if (event.key === "Tab" && sheet?.classList.contains("is-open")) {
+    const controls = sheet.querySelectorAll<HTMLElement>("button,a[href]");
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+    return;
+  }
   const tag = target?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
   if (event.key === "Escape") return closeSheet();
-  if (event.key.toLowerCase() === "c" && target?.isContentEditable !== true) {
+  if (!event.repeat && !event.shiftKey && event.key === "c" && target?.isContentEditable !== true) {
     toggleSheet();
   }
 }

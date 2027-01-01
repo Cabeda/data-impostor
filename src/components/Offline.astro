@@ -1,0 +1,96 @@
+<button type="button" data-offline hidden aria-pressed="false">Save offline</button>
+<span role="status" data-offline-status></span>
+
+<style>
+  button {
+    background: transparent;
+    border: 0;
+    color: var(--accent);
+    font: inherit;
+    font-size: 0.875rem;
+    cursor: pointer;
+    min-height: 44px;
+    padding: 0 0.5rem;
+  }
+  button:hover { text-decoration: underline; }
+  span { font-size: 0.875rem; }
+</style>
+
+<script>
+  async function saveArticle(path: string, name: string) {
+    await navigator.serviceWorker.register("/service-worker.js");
+    await navigator.serviceWorker.ready;
+    const cache = await caches.open(name);
+    try {
+      const page = await fetch(path);
+      if (!page.ok) throw new Error("Article unavailable");
+      const assets = new Set<string>();
+      function include(source: string, base = page.url) {
+        const url = new URL(source, base);
+        if (url.origin === location.origin && url.protocol.startsWith("http")) assets.add(url.href);
+      }
+      // Use the fetched page's bundle versions, even after an Astro client transition.
+      const doc = new DOMParser().parseFromString(await page.clone().text(), "text/html");
+      doc.querySelectorAll('script[src], link[rel="stylesheet"], link[rel="modulepreload"], link[as="font"]').forEach(el => {
+        const src = el.getAttribute("src") || el.getAttribute("href");
+        if (src) include(src);
+      });
+      doc.querySelectorAll<HTMLImageElement>(".reader-hero img, #post-content img").forEach(img => {
+        include(img.src);
+        for (const item of img.srcset.split(",")) {
+          if (item.trim()) include(item.trim().split(/\s+/)[0]);
+        }
+      });
+      // Set iteration picks up additional local chunks (including lazy narration).
+      for (const url of assets) {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error("Article asset unavailable");
+        if (url.endsWith(".js")) {
+          const code = await response.clone().text();
+          for (const match of code.matchAll(/["'`](\.\/[^"'`\s]+\.js)["'`]/g)) include(match[1], url);
+        } else if (url.endsWith(".css")) {
+          const css = await response.clone().text();
+          for (const match of css.matchAll(/url\(["']?(\/fonts\/[^"')]+)["']?\)/g)) include(match[1]);
+        }
+        await cache.put(url, response);
+      }
+      // The article itself serves as the completion marker.
+      await cache.put(path, page);
+    } catch (error) {
+      await caches.delete(name);
+      throw error;
+    }
+  }
+
+  async function bindOffline() {
+    const button = document.querySelector<HTMLButtonElement>("[data-offline]");
+    const status = document.querySelector<HTMLElement>("[data-offline-status]");
+    if (!button || !status || !("serviceWorker" in navigator) || !("caches" in window)) return;
+    const path = location.pathname.replace(/\/?$/, "/");
+    const name = "di:offline:" + path;
+    let saved: boolean;
+    try {
+      saved = !!await caches.match(path, { cacheName: name });
+    } catch { return; }
+    function render() {
+      button!.hidden = false;
+      button!.disabled = false;
+      button!.setAttribute("aria-pressed", String(saved));
+      button!.textContent = saved ? "Remove offline copy" : "Save offline";
+    }
+    render();
+    button.onclick = async () => {
+      button.disabled = true;
+      status.textContent = saved ? "Removing…" : "Saving…";
+      try {
+        if (saved) await caches.delete(name);
+        else await saveArticle(path, name);
+        saved = !saved;
+        status.textContent = saved ? "Saved on this device." : "Offline copy removed.";
+      } catch {
+        status.textContent = "Couldn’t update offline copy. Check your connection and storage.";
+      } finally { render(); }
+    };
+  }
+  document.addEventListener("astro:page-load", bindOffline);
+</script>

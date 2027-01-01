@@ -41,6 +41,7 @@ const { hasChapters = true, solid = false } = Astro.props;
         </svg>
       </summary>
       <nav class="reader-menu-panel" aria-label="Site">
+        <button type="button" data-listen-here>Listen from here</button>
         <a href="/blog">Blog</a>
         <a href="/reads">Reads</a>
         <a href="/mastodon">Mastodon</a>
@@ -66,17 +67,19 @@ const { hasChapters = true, solid = false } = Astro.props;
     gap: 14px;
     padding: 0 22px;
     color: #fff;
-    background: transparent;
+    background: linear-gradient(#0009, transparent);
     border-bottom: 1px solid transparent;
     --bar-line: rgba(255, 255, 255, 0.35);
-    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+    transition: top 170ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease;
   }
   .reader-header[data-solid="true"] {
-    position: relative;
     color: var(--ink);
     background: var(--bg);
     border-bottom-color: var(--line);
     --bar-line: var(--line);
+  }
+  :global(html:not([data-listen="on"])) .reader-header[data-immersive]:not(:focus-within) {
+    top: calc(-1 * var(--header-h));
   }
   .reader-brand {
     display: inline-flex;
@@ -103,9 +106,11 @@ const { hasChapters = true, solid = false } = Astro.props;
     color: inherit;
     padding: 6px 12px 6px 9px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 12px;
+    min-height: 44px;
     letter-spacing: 0.04em;
     max-width: 42vw;
+    min-width: 0;
     cursor: pointer;
   }
   .reader-header[data-solid="true"] .reader-contents { background: transparent; }
@@ -122,39 +127,21 @@ const { hasChapters = true, solid = false } = Astro.props;
     align-items: center;
     gap: 7px;
   }
-  .reader-listen {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    border: 1px solid var(--bar-line);
-    border-radius: 999px;
-    background: rgba(10, 12, 16, 0.42);
-    color: inherit;
-    padding: 6px 10px;
-    font-family: var(--font-mono);
-    font-size: 10px;
-    cursor: pointer;
-  }
-  .reader-header[data-solid="true"] .reader-listen { background: transparent; }
   .reader-header :global(.settings-toggle) {
+    min-width: 44px;
+    min-height: 44px;
     border-color: var(--bar-line);
     color: inherit;
     background: rgba(10, 12, 16, 0.42);
   }
   .reader-header[data-solid="true"] :global(.settings-toggle) { background: transparent; }
   .reader-header :global(.settings-toggle:hover) { color: inherit; border-color: var(--bar-line); }
-  .reader-listen[aria-pressed="true"] {
-    background: var(--accent) !important;
-    border-color: var(--accent) !important;
-    color: #fff !important;
-  }
-
   .reader-menu { position: relative; }
   .reader-menu summary {
     display: grid;
     place-items: center;
-    width: 34px;
-    height: 30px;
+    width: 44px;
+    height: 44px;
     border: 1px solid var(--bar-line);
     border-radius: 999px;
     color: inherit;
@@ -177,7 +164,9 @@ const { hasChapters = true, solid = false } = Astro.props;
     flex-direction: column;
     gap: 2px;
   }
-  .reader-menu-panel a {
+  .reader-menu-panel button { border: none; background: transparent; cursor: pointer; }
+  :global(html[data-listen="on"]) [data-listen-here] { display: none; }
+  .reader-menu-panel button, .reader-menu-panel a {
     display: block;
     padding: 9px 10px;
     border-radius: 7px;
@@ -207,8 +196,7 @@ const { hasChapters = true, solid = false } = Astro.props;
     .contents-static { display: inline; }
     .contents-label { display: none; }
     .reader-contents { padding: 6px 9px; }
-    .listen-label { display: none; }
-    .reader-listen { padding: 6px 8px; }
+
     .reader-tools { gap: 6px; }
   }
 </style>

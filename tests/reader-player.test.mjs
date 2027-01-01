@@ -40,6 +40,7 @@ test("article playback supports adapted detail, skipping, mode changes and footn
     await page.waitForFunction(() => window.testSpeech.current?.text.startsWith("Adapted description."));
     assert.equal(await page.locator("[data-audio-details]").isVisible(), true);
     await page.locator("[data-audio-details]").click();
+    await page.locator("[data-more]").click();
     await page.waitForFunction(() => !window.testSpeech.current.text.startsWith("Adapted description."));
     // Some engines emit onend twice. A segment should still advance once.
     await page.evaluate(() => { window.testSpeech.current.onend(); window.testSpeech.current.onend(); });

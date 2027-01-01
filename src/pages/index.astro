@@ -1,21 +1,25 @@
 ---
 import BaseHead from "../components/BaseHead.astro";
 import Header from "../components/Header.astro";
-import FormattedDate from "../components/FormattedDate.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
-import { getCollection } from "astro:content";
+import { getCollection, getEntry } from "astro:content";
 import { ClientRouter } from "astro:transitions";
 import { latestContents } from "../lib/home-shelf.ts";
 
 const blogposts = await getCollection({ name: "blog", content: false });
 const reads = await getCollection("reads");
-const mastodon = await getCollection({ name: "mastodon", content: false });
 
 const latestPost = [...blogposts].sort(
   (a, b) => b.data.pubDate.getTime() - a.data.pubDate.getTime(),
 )[0];
 const startHref = "/blog";
-const contents = latestContents(blogposts, reads, mastodon);
+const shelf = latestContents(blogposts, reads, []);
+const contents = await Promise.all(shelf.filter(item => item.kind === "Writing").map(async item => {
+  const post = await getEntry("blog", item.href.slice("/blog/".length, -1));
+  const words = post?.body?.trim().split(/\s+/).length ?? 0;
+  return { ...item, minutes: Math.max(1, Math.round(words / 220)) };
+}));
+const diary = shelf.find(item => item.kind === "Reading");
 ---
 
 <!doctype html>
@@ -148,8 +152,25 @@ const contents = latestContents(blogposts, reads, mastodon);
         margin: 8px 0 0;
         padding: 0;
       }
-      .home-contents-list li {
+      .home-diary, [data-library] {
+        font: 1em/1.45 var(--font-read);
+        border-block-start: 1px solid var(--line);
+        margin-top: 24px;
+        padding-top: 18px;
       }
+      [data-library] { margin: 0 0 30px; border: 0; padding: 0; }
+      [data-library] summary, [data-library] button {
+        font: 14px/1.5 var(--font-sans, sans-serif);
+        cursor: pointer;
+        color: var(--muted);
+        padding: 10px 0;
+        border: 0;
+        background: none;
+      }
+      [data-library] a, .home-diary a { display: block; padding: 8px 0; }
+      [data-library] details { border-bottom: 1px solid var(--line); }
+      [data-library] details a { font-size: .9em; }
+      [data-history], [data-bookmarks][open] { max-height: 40vh; overflow-y: auto; }
       .home-contents-list a {
         display: block;
         padding: 6px 0;
@@ -171,9 +192,7 @@ const contents = latestContents(blogposts, reads, mastodon);
         font-family: var(--font-read);
         font-size: 0.95em;
         line-height: 1.25;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        overflow-wrap: anywhere;
         transition: color 140ms ease;
       }
       .home-contents-list a:hover .contents-title { color: var(--accent); }
@@ -190,19 +209,11 @@ const contents = latestContents(blogposts, reads, mastodon);
         font-size: 10px;
         color: var(--muted);
       }
-      .contents-kind {
-        margin: 2px 0 0 30px;
-        font-family: var(--font-mono);
-        font-size: 7px;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: var(--accent);
-      }
       .contents-all {
         display: inline-block;
         margin-top: 10px;
         font-family: var(--font-mono);
-        font-size: 9px;
+        font-size: 12px;
         letter-spacing: 0.1em;
         text-transform: uppercase;
         color: var(--muted);
@@ -248,9 +259,6 @@ const contents = latestContents(blogposts, reads, mastodon);
         .contents-title {
           font-size: 0.85em;
         }
-        .contents-kind {
-          margin-left: 26px;
-        }
       }
       @media (max-width: 820px) and (max-height: 720px) {
         .home-main { padding: 12px 18px; }
@@ -260,7 +268,6 @@ const contents = latestContents(blogposts, reads, mastodon);
         .home-ctas { margin: 12px 0 0; }
         .home-contents-list a { padding: 10px 0; }
         .contents-title { font-size: 0.8em; }
-        .contents-kind { display: none; }
       }
     </style>
   </head>
@@ -291,8 +298,16 @@ const contents = latestContents(blogposts, reads, mastodon);
           </div>
         </div>
 
-        <aside class="home-contents" aria-label="Recently">
-          <p class="kicker">Recent</p>
+        <aside class="home-contents" aria-label="Library">
+          <section data-library hidden>
+            <div data-continue hidden><h2 class="kicker">Continue reading</h2></div>
+            <details data-bookmarks hidden><summary>Bookmarks</summary></details>
+            <details><summary>Reading history</summary>
+              <div data-history></div>
+              <button type="button">Clear history and progress on this device</button>
+            </details>
+          </section>
+          <h2 class="kicker">Latest writing</h2>
           <ol class="home-contents-list">
             {
               contents.map((item, index) => (
@@ -303,18 +318,24 @@ const contents = latestContents(blogposts, reads, mastodon);
                       <span class="contents-title">{item.title}</span>
                       <span class="contents-dots" aria-hidden="true"></span>
                       <span class="contents-date">
-                        <FormattedDate date={item.date} />
+                        {item.minutes} min
                       </span>
                     </div>
-                    <p class="contents-kind">{item.kind}</p>
                   </a>
                 </li>
               ))
             }
           </ol>
           <a class="contents-all" href="/blog" data-astro-prefetch="load">See all notes →</a>
+          {diary && <section class="home-diary">
+            <h2 class="kicker">From my reading diary</h2>
+            <a href={diary.href}>{diary.title}</a>
+          </section>}
         </aside>
       </section>
     </main>
+    <script>
+      import "../scripts/library";
+    </script>
   </body>
 </html>

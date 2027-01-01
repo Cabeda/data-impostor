@@ -29,7 +29,8 @@ const { align = "right" } = Astro.props;
       <div class="seg" data-pref-group="theme">
         <button type="button" data-pref-value="paper">Paper</button>
         <button type="button" data-pref-value="sepia">Sepia</button>
-        <button type="button" data-pref-value="night">Night</button>
+        <button type="button" data-pref-value="dusk">Dusk</button>
+        <button type="button" data-pref-value="night">Midnight</button>
       </div>
     </div>
 
@@ -88,7 +89,10 @@ const { align = "right" } = Astro.props;
     position: absolute;
     top: calc(100% + 10px);
     z-index: 60;
-    width: 270px;
+    width: 300px;
+    max-height: calc(100dvh - 92px);
+    overflow: auto;
+    color: var(--ink);
     padding: 14px;
     background: var(--surface);
     border: 1px solid var(--line);
@@ -121,6 +125,8 @@ const { align = "right" } = Astro.props;
     font-size: 12px;
     color: var(--muted);
   }
+  .settings-row:has([data-pref-group="theme"]) { flex-direction: column; align-items: stretch; }
+  .settings-row .seg button { flex: 1; min-height: 40px; padding-inline: 7px; }
   .settings-row .seg { flex: 0 0 auto; }
   .settings-row .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
   .settings-select {
@@ -179,8 +185,6 @@ const { align = "right" } = Astro.props;
     root.dataset.theme = prefs.theme;
     root.dataset.size = prefs.size;
     root.dataset.face = prefs.face;
-    if (prefs.listen) root.dataset.listen = "on";
-    else delete root.dataset.listen;
 
     const color = getComputedStyle(root).getPropertyValue("--bg").trim();
     if (color) {
