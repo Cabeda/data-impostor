@@ -1,6 +1,6 @@
 export const READER_PREFS_KEY = "di:reader-prefs";
 
-export const THEMES = ["paper", "sepia", "night"] as const;
+export const THEMES = ["paper", "sepia", "dusk", "night"] as const;
 export const SIZES = ["s", "m", "l"] as const;
 export const FACES = ["serif", "sans"] as const;
 
@@ -20,7 +20,8 @@ export interface ReaderPrefs {
 export const THEME_COLORS: Record<Theme, string> = {
   paper: "#fbf8f1",
   sepia: "#f2e6d1",
-  night: "#000000",
+  dusk: "#252825",
+  night: "#101110",
 };
 
 export const DEFAULT_READER_PREFS: ReaderPrefs = {

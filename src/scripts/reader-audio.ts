@@ -1,3 +1,4 @@
+import { saveAudio, resumeAudio, finishAudio } from "./library";
 import { audioReducer, initialAudioPlayback } from "../lib/audio-state";
 import { chapterIndex } from "../lib/reader-chapters";
 import { buildNarration, spellText, type NarrationSegment, type NarrationMode } from "../lib/reader-narration";
@@ -51,7 +52,9 @@ let dock: HTMLElement | null = null;
 let headings: HTMLElement[] = [];
 let sentences: Sentence[] = [];
 let current: HTMLElement | null = null;
-let simTimer: ReturnType<typeof setTimeout> | undefined;
+let following = true;
+let failure = "";
+let sleepTimer: ReturnType<typeof setTimeout> | undefined;
 let speechTimer: ReturnType<typeof setTimeout> | undefined;
 let generation = 0;
 let pendingNext: number | null = null;
@@ -75,7 +78,6 @@ function spellSelection() {
   const wasPaused = state.paused;
   const returnIndex = state.idx;
   cancelSpeech();
-  clearTimeout(simTimer);
   const token = generation;
   spelling = true;
   state.speaking = true;
@@ -194,7 +196,6 @@ function changeNarrationMode(mode: NarrationMode) {
   const playing = state.speaking;
   const paused = state.paused;
   cancelSpeech();
-  clearTimeout(simTimer);
   savePrefs({ narration: mode });
   prepared = false;
   prepareSentences();
@@ -214,7 +215,6 @@ function readFullBlock() {
   const segment = sentences[state.idx];
   if (!segment?.hasDetails) return;
   cancelSpeech();
-  clearTimeout(simTimer);
   const start = sentences.findIndex((item) => item.block === segment.block);
   let end = start;
   while (end < sentences.length && sentences[end].block === segment.block) end++;
@@ -229,8 +229,8 @@ function skipBlock() {
   let next = state.idx + 1;
   while (next < sentences.length && sentences[next].block === block) next++;
   cancelSpeech();
-  clearTimeout(simTimer);
   if (next >= sentences.length) {
+    finishAudio();
     Object.assign(state, audioReducer(state, { type: "finish" }));
     updateUI();
   } else if (state.speaking && !state.paused) play(next);
@@ -267,9 +267,10 @@ function syncListenUI() {
 
   document.querySelectorAll<HTMLElement>("[data-listen-toggle]").forEach((button) => {
     button.setAttribute("aria-pressed", String(state.listen));
+    button.setAttribute("aria-label", state.listen ? "Close player" : "Listen");
   });
   document.querySelectorAll<HTMLElement>("[data-listen-label]").forEach((label) => {
-    label.textContent = state.listen ? "Listening" : "Listen";
+    label.textContent = state.listen ? "Close player" : "Listen";
   });
 }
 
@@ -279,6 +280,11 @@ function highlight(index: number) {
   if (!sentence) return;
   current = sentence.el;
   sentence.el.classList.add("is-speaking");
+  saveAudio(sentence.el, index, sentence.text);
+  const rect = sentence.el.getBoundingClientRect();
+  if (following && (rect.top < 60 || rect.bottom > (dock?.getBoundingClientRect().top || innerHeight))) {
+    sentence.el.scrollIntoView({ block: "center", behavior: "instant" });
+  }
 }
 
 function updateUI() {
@@ -287,30 +293,22 @@ function updateUI() {
     el.textContent = icon;
   });
 
-  const mode = state.paused ? "Paused" : spelling ? "Spelling selection" : state.hasVoices ? "Listening" : "Simulated read";
-  const status = !state.speaking
-    ? state.finished
-      ? "Finished · click article text"
-      : state.listen
-        ? "Ready · click article text"
-        : "Not listening"
-    : `${mode} · ${Math.min(state.idx + 1, sentences.length)}/${sentences.length}`;
-
-  document.querySelectorAll<HTMLElement>("[data-audio-status]").forEach((el) => {
-    el.textContent = status;
-  });
-  document.querySelectorAll<HTMLElement>("[data-audio-progress]").forEach((el) => {
-    el.style.width = `${(((state.idx + 1) / Math.max(1, sentences.length)) * 100).toFixed(1)}%`;
-  });
-  document.querySelectorAll<HTMLElement>("[data-audio-locate]").forEach((el) => {
-    el.hidden = !state.speaking;
-  });
-  if (state.speaking) {
-    const chapter = sentences[state.idx]?.chapter ?? 0;
-    document.querySelectorAll<HTMLElement>("[data-audio-chapter]").forEach((el) => {
-      el.textContent = `Chapter ${chapter + 1} · ${headings[chapter]?.textContent ?? ""}`;
-    });
+  const playing = state.speaking && !state.paused;
+  const mode = spelling ? "Spelling" : state.finished ? "Finished" : state.paused ? "Paused" : playing ? "Listening" : "Ready";
+  const status = dock?.querySelector<HTMLElement>("[data-audio-status]");
+  if (status) {
+    status.setAttribute("role", failure ? "alert" : "status");
+    if (status.textContent !== (failure || mode)) status.textContent = failure || mode;
   }
+  dock?.querySelector("[data-audio-toggle]")?.setAttribute("aria-label", playing ? "Pause" : "Play");
+  const range = dock?.querySelector<HTMLInputElement>("[data-seek]");
+  if (range) {
+    range.max = String(Math.max(0, sentences.length - 1));
+    range.value = String(state.idx);
+    range.setAttribute("aria-valuetext", `Sentence ${state.idx + 1} of ${sentences.length}`);
+  }
+  const locate = dock?.querySelector<HTMLElement>("[data-audio-locate]");
+  if (locate) locate.hidden = following || !state.speaking;
   document.querySelectorAll<HTMLSelectElement>("[data-narration-mode]").forEach((el) => { el.value = narrationMode; });
   document.querySelectorAll<HTMLButtonElement>("[data-audio-details]").forEach((el) => { el.hidden = !sentences[state.idx]?.hasDetails; });
   document.querySelectorAll<HTMLButtonElement>("[data-audio-return]").forEach((el) => { el.hidden = noteReturn === null; });
@@ -324,33 +322,29 @@ function updateUI() {
   }
 }
 
-function scheduleSim() {
-  clearTimeout(simTimer);
-  if (!state.speaking || state.paused) return;
-  simTimer = setTimeout(() => {
-    if (!state.speaking || state.paused) return;
-    if (state.idx >= sentences.length - 1) {
-      Object.assign(state, audioReducer(state, { type: "finish" }));
-      updateUI();
-      return;
-    }
-    state.idx += 1;
-    highlight(state.idx);
-    updateUI();
-    scheduleSim();
-  }, 2100 / state.rate);
+function unavailable(message = "No English voice available. Install a voice or retry.") {
+  cancelSpeech();
+  state.speaking = state.paused = false;
+  failure = message;
+  updateUI();
+}
+
+function restorePosition() {
+  const saved = resumeAudio();
+  if (!saved) return;
+  const exact = sentences[saved.index];
+  if (exact && exact.text.slice(0, 256) === saved.text) state.idx = saved.index;
+  else {
+    const index = sentences.findIndex(s => s.el === saved.el || saved.el?.contains(s.el));
+    if (index >= 0) state.idx = index;
+  }
 }
 
 function speakFrom(index: number) {
   const api = synth();
-  if (!api) {
-    state.hasVoices = false;
-    highlight(index);
-    updateUI();
-    scheduleSim();
-    return;
-  }
+  if (!api || !state.hasVoices) return unavailable();
   if (index >= sentences.length) {
+    finishAudio();
     Object.assign(state, audioReducer(state, { type: "finish" }));
     updateUI();
     return;
@@ -381,17 +375,15 @@ function speakFrom(index: number) {
     };
     if (!state.paused) speechTimer = setTimeout(advance, sentences[index].pauseAfter);
   };
-  next.onerror = (event) => {
-    if (token !== generation || event.error === "interrupted" || event.error === "canceled") return;
-    state.speaking = false;
-    state.paused = false;
-    updateUI();
+  next.onerror = () => {
+    if (token === generation) unavailable("Speech stopped. Press play to retry.");
   };
   api.speak(next);
   updateUI();
 }
 
 function seekTo(index: number) {
+  state.finished = false;
   Object.assign(state, audioReducer(state, { type: "seek", idx: index }));
   if (!state.speaking) {
     highlight(index);
@@ -407,17 +399,13 @@ function seekTo(index: number) {
     } else {
       speakFrom(index);
     }
-  } else {
-    clearTimeout(simTimer);
-    highlight(index);
-    updateUI();
-    scheduleSim();
-  }
+  } else unavailable();
 }
 
 function play(from?: number) {
   ensurePrepared();
-  if (!sentences.length) return;
+  failure = "";
+  if (!sentences.length) return unavailable("No readable text.");
   if (typeof from === "number") state.idx = from;
   else if (state.finished) state.idx = 0;
 
@@ -427,17 +415,12 @@ function play(from?: number) {
     cancelSpeech();
     synth()?.resume();
     speakFrom(state.idx);
-  } else {
-    highlight(state.idx);
-    updateUI();
-    scheduleSim();
-  }
+  } else unavailable();
 }
 
 function stop() {
   Object.assign(state, audioReducer(state, { type: "stop" }));
   cancelSpeech();
-  clearTimeout(simTimer);
   if (current) {
     current.classList.remove("is-speaking");
     current = null;
@@ -447,7 +430,6 @@ function stop() {
 
 function pause() {
   synth()?.pause();
-  clearTimeout(simTimer);
   Object.assign(state, audioReducer(state, { type: "pause" }));
   updateUI();
 }
@@ -465,7 +447,7 @@ function resume() {
   synth()?.resume();
   Object.assign(state, audioReducer(state, { type: "resume" }));
   updateUI();
-  if (!state.hasVoices) scheduleSim();
+
 }
 
 function togglePlay() {
@@ -479,15 +461,18 @@ function togglePlay() {
 }
 
 function enableListen() {
-  savePrefs({ listen: true });
+  following = true;
   state.listen = true;
   ensurePrepared();
+  restorePosition();
   syncListenUI();
   play();
 }
 
 function disableListen() {
-  savePrefs({ listen: false });
+  clearTimeout(sleepTimer);
+  const timer = dock?.querySelector<HTMLSelectElement>("[data-sleep]");
+  if (timer) timer.value = "0";
   state.listen = false;
   stop();
   syncListenUI();
@@ -577,13 +562,32 @@ function handleArticleClick(target: HTMLElement) {
 function onClick(event: MouseEvent) {
   const target = event.target as HTMLElement;
 
+  if (!article || !dock) return;
+  if (target.closest("[data-listen-here]")) {
+    target.closest("details")?.removeAttribute("open");
+    enableListen();
+    return;
+  }
+  if (target.closest("[data-listen-toggle]")) return toggleListen();
+  if (target.closest("[data-close-player]")) return disableListen();
+  const more = target.closest("[data-more]");
+  if (more) {
+    const options = document.getElementById("player-options")!;
+    options.hidden = !options.hidden;
+    more.setAttribute("aria-expanded", String(!options.hidden));
+    return;
+  }
+  const jump = target.closest<HTMLElement>("[data-jump]");
+  if (jump) return seekTo(Math.max(0, Math.min(sentences.length - 1, state.idx + Number(jump.dataset.jump))));
   if (target.closest("[data-audio-toggle]")) {
     togglePlay();
     return;
   }
   if (target.closest("[data-audio-locate]")) {
     if (state.speaking) {
-      sentences[state.idx]?.el.scrollIntoView({ behavior: "smooth", block: "center" });
+      following = true;
+      sentences[state.idx]?.el.scrollIntoView({ behavior: "instant", block: "center" });
+      updateUI();
     }
     return;
   }
@@ -615,7 +619,18 @@ function onClick(event: MouseEvent) {
 
 function onChange(event: Event) {
   const target = event.target as HTMLSelectElement;
+  if (target.matches("[data-seek]")) return seekTo(Number(target.value));
+  if (target.matches("[data-sleep]")) {
+    clearTimeout(sleepTimer);
+    const minutes = Number(target.value);
+    if (minutes) sleepTimer = setTimeout(() => {
+      if (state.speaking) pause();
+      target.value = "0";
+    }, minutes * 60000);
+    return;
+  }
   if (!target.matches("[data-rate]")) return;
+  try { localStorage.setItem("di:rate", target.value); } catch {}
   state.rate = Number(target.value) || 1;
   document.querySelectorAll<HTMLSelectElement>("[data-rate]").forEach((select) => {
     select.value = String(state.rate);
@@ -624,9 +639,7 @@ function onChange(event: Event) {
     if (state.hasVoices) {
       cancelSpeech();
       speakFrom(state.idx);
-    } else {
-      scheduleSim();
-    }
+    } else unavailable();
   }
 }
 
@@ -640,7 +653,7 @@ function setupMediaSession() {
       album: "Data Impostor",
       artwork: image ? [{ src: image, sizes: "512x512", type: "image/jpeg" }] : [],
     });
-    navigator.mediaSession.setActionHandler("play", () => play());
+    navigator.mediaSession.setActionHandler("play", () => { if (!state.speaking || state.paused) togglePlay(); });
     navigator.mediaSession.setActionHandler("pause", pause);
     navigator.mediaSession.setActionHandler("nexttrack", () => stepChapter(1));
     navigator.mediaSession.setActionHandler("previoustrack", () => stepChapter(-1));
@@ -655,10 +668,18 @@ export interface ReaderAudioApi {
 }
 
 function refresh() {
-  state.listen = prefs().listen;
+  clearTimeout(sleepTimer);
+  failure = "";
+  state.listen = false;
+  syncListenUI();
   article = document.getElementById("post-content");
   dock = document.querySelector("[data-audio-dock]");
   if (!article || !dock) {
+    if ("mediaSession" in navigator) {
+      for (const action of ["play", "pause", "nexttrack", "previoustrack"] as const) {
+        try { navigator.mediaSession.setActionHandler(action, null); } catch {}
+      }
+    }
     stop();
     return;
   }
@@ -677,13 +698,24 @@ function refresh() {
   unwrapSentences();
   Object.assign(state, audioReducer(state, { type: "reset" }));
   cancelSpeech();
-  clearTimeout(simTimer);
 
-  if (state.listen) {
-    ensurePrepared();
-    syncListenUI();
-  }
+  const speed = dock.querySelector<HTMLSelectElement>("[data-rate]");
+  try {
+    const rate = localStorage.getItem("di:rate");
+    if (speed && rate && Array.from(speed.options).some(option => option.value === rate)) {
+      speed.value = rate;
+      state.rate = Number(rate);
+    }
+  } catch {}
+  setupMediaSession();
   updateUI();
+}
+
+function resumeFromLibrary() {
+  if (article && location.hash === "#listen") {
+    history.replaceState(history.state, "", location.pathname + location.search);
+    enableListen();
+  }
 }
 
 export function initReaderAudio(): ReaderAudioApi {
@@ -691,6 +723,17 @@ export function initReaderAudio(): ReaderAudioApi {
   if (initialized) return api;
   initialized = true;
 
+  const detach = () => {
+    if (state.speaking && following) {
+      following = false;
+      updateUI();
+    }
+  };
+  window.addEventListener("wheel", detach, { passive: true });
+  window.addEventListener("touchmove", detach, { passive: true });
+  window.addEventListener("keydown", event => {
+    if (["PageDown", "PageUp", "Home", "End", "ArrowDown", "ArrowUp"].includes(event.key)) detach();
+  });
   document.addEventListener("click", onClick);
   document.addEventListener("change", onChange);
   document.addEventListener("di:narration-changed", (event) => {
@@ -710,7 +753,8 @@ export function initReaderAudio(): ReaderAudioApi {
     stop();
   });
   document.addEventListener("astro:page-load", () => {
-    refresh();
+    if (article !== document.getElementById("post-content")) refresh();
+    resumeFromLibrary();
   });
   document.addEventListener("di:voice-changed", (event) => {
     const detail = (event as CustomEvent<{ voiceURI?: string }>).detail;
@@ -730,7 +774,6 @@ export function initReaderAudio(): ReaderAudioApi {
     };
   }
   loadVoices();
-  setupMediaSession();
   refresh();
 
   return api;

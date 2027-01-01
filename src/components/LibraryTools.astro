@@ -1,0 +1,16 @@
+<button type="button" data-bookmark aria-pressed="false" hidden>Bookmark</button>
+<style>
+  button {
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    cursor: pointer;
+    min-height: 44px;
+    padding: 0 8px;
+    font: 14px var(--font-sans, sans-serif);
+  }
+  button:hover, button[aria-pressed=true] { color: var(--accent); }
+</style>
+<script>
+  import "../scripts/library";
+</script>

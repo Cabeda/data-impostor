@@ -56,7 +56,6 @@ const ogImage = new URL(image, Astro.url);
       if (meta && colors[resolvedTheme]) meta.setAttribute("content", colors[resolvedTheme]);
       if (prefs && sizes.includes(prefs.size)) root.dataset.size = prefs.size;
       if (prefs && faces.includes(prefs.face)) root.dataset.face = prefs.face;
-      if (prefs && prefs.listen === true) root.dataset.listen = "on";
     } catch {}
 
     // React to system color-scheme changes when the user hasn't overridden.
