@@ -38,3 +38,22 @@ test("homepage name types in place with one caret and respects reduced motion", 
     }
   } finally { await browser.close(); }
 });
+
+test("a deliberate tap retypes the name even when the automatic intro is disabled", { skip: !site }, async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      reducedMotion: "reduce",
+    });
+    await page.goto(site);
+    const letters = page.locator(".ink-char");
+    assert.equal(await letters.first().evaluate(el => getComputedStyle(el).opacity), "1");
+    await page.locator(".name-replay").tap();
+    await page.waitForFunction(() => getComputedStyle(document.querySelector(".ink-char")).opacity === "0");
+    await page.waitForFunction(() => !document.querySelector(".ink[data-erasing]"));
+    assert.ok(await letters.evaluateAll(chars => chars.every(el => getComputedStyle(el).opacity === "1")));
+  } finally { await browser.close(); }
+});

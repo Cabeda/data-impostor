@@ -7,7 +7,7 @@ import RssIcon from "./icons/RssIcon.astro";
 import ReaderSettings from "./ReaderSettings.astro";
 ---
 
-<header transition:name="site-header" transition:persist>
+<header transition:name="site-header">
   <nav>
     <h2>
       <a href="/" aria-label="Data Impostor home">{SITE_TITLE}</a>
@@ -20,9 +20,10 @@ import ReaderSettings from "./ReaderSettings.astro";
       <HeaderLink href="/reads">Reads</HeaderLink>
       <HeaderLink href="/about">About</HeaderLink>
     </div>
-    <div id="navPanel" class="nav-panel" aria-hidden="true" inert>
+    <dialog id="navPanel" class="nav-panel" aria-label="Site menu">
       <div class="nav-panel-inner">
         <div class="panel-header">
+          <strong>Menu</strong>
           <button id="panelClose" class="panel-close" aria-label="Close menu">×</button>
         </div>
         <nav class="panel-links">
@@ -35,17 +36,17 @@ import ReaderSettings from "./ReaderSettings.astro";
         </nav>
         <div class="panel-social">
           <a href="https://mastodon.social/@jecabeda" target="_blank" aria-label="Mastodon">
-            <MastodonIcon width={36} height={36} />
+            <MastodonIcon width={24} height={24} />
           </a>
           <a href="https://github.com/cabeda" target="_blank" aria-label="GitHub">
-            <GitHubIcon width={36} height={36} />
+            <GitHubIcon width={24} height={24} />
           </a>
           <a href="https://cabeda.dev/rss.xml" target="_blank" aria-label="RSS">
-            <RssIcon width={36} height={36} />
+            <RssIcon width={24} height={24} />
           </a>
         </div>
       </div>
-    </div>
+    </dialog>
     <div class="header-tools">
       <ReaderSettings />
       <div class="social-links">
@@ -73,8 +74,10 @@ import ReaderSettings from "./ReaderSettings.astro";
   </nav>
   <noscript>
     <style>
-      @media (max-width: 720px) {
-        header nav .internal-links { display: flex !important; flex-wrap: wrap; }
+      @media (max-width: 960px) {
+        header > nav { flex-wrap: wrap; }
+        header nav .internal-links { display: flex !important; flex-wrap: wrap; flex-basis: 100%; }
+        header .header-tools { display: none; }
         header .menu-button { display: none !important; }
         #navPanel { display: none !important; }
       }
@@ -85,15 +88,13 @@ import ReaderSettings from "./ReaderSettings.astro";
 <style>
   header {
     margin: 0;
-    padding: 0 1em;
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    padding-inline: clamp(14px, 3vw, 36px);
+    background: var(--surface);
     border-bottom: 1px solid var(--line);
     box-shadow: 0 1px 0 rgba(0, 0, 0, 0.02);
     position: sticky;
     top: 0;
     z-index: 100;
-    backdrop-filter: blur(12px) saturate(1.2);
-    -webkit-backdrop-filter: blur(12px) saturate(1.2);
   }
   h2 {
     margin: 0;
@@ -109,7 +110,9 @@ import ReaderSettings from "./ReaderSettings.astro";
   h2 a.active {
     text-decoration: none;
   }
-  nav {
+  header > nav {
+    max-width: 1120px;
+    margin-inline: auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -128,7 +131,6 @@ import ReaderSettings from "./ReaderSettings.astro";
     gap: 0.25rem;
     flex: 1 1 auto;
     white-space: nowrap;
-    overflow: hidden;
     align-items: center;
   }
 
@@ -145,11 +147,6 @@ import ReaderSettings from "./ReaderSettings.astro";
 
   .menu-button {
     display: none;
-    background: transparent;
-    border: none;
-    padding: 0.5rem;
-    cursor: pointer;
-    color: var(--ink);
     transition: opacity 0.2s;
   }
   
@@ -163,177 +160,88 @@ import ReaderSettings from "./ReaderSettings.astro";
 
   .nav-panel {
     position: fixed;
-    top: 0;
-    right: -100%;
-    height: 100vh;
-    width: 340px;
-    max-width: 86%;
+    inset: 0 0 0 auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    width: min(340px, 90vw);
+    max-height: 100%;
+    height: 100dvh;
     background: var(--surface);
-    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.15);
-    transition: right 260ms ease;
-    z-index: 1200;
-    display: flex;
-    flex-direction: column;
+    color: var(--ink);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
-  .nav-panel.open {
-    right: 0;
-  }
+  .nav-panel::backdrop { background: rgb(0 0 0 / 45%); }
+  :global(html:has(#navPanel[open])) { overflow: hidden; }
   .nav-panel-inner {
-    padding: 2rem;
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
+    padding: max(12px, env(safe-area-inset-top)) 24px max(16px, env(safe-area-inset-bottom));
   }
-  .panel-header {
+  .panel-header, .panel-social {
     display: flex;
-    justify-content: flex-end;
+    align-items: center;
+    justify-content: space-between;
   }
-  .panel-close {
+  .panel-header { font: 1.5rem var(--font-read); margin-bottom: 12px; }
+  .panel-close, .panel-social a, .menu-button {
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    color: var(--ink);
     background: transparent;
-    border: none;
-    font-size: 1.6rem;
-    line-height: 1;
     cursor: pointer;
-    color: var(--muted);
   }
-  .panel-links {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    margin-top: 0.5rem;
-  }
+  .panel-close { font: 1.75rem/1 var(--font-ui); }
   .panel-links a {
     display: block;
-    padding: 1rem 0.25rem;
-    font-size: 1.125rem;
-    width: 100%;
+    padding: 13px 0;
     border-bottom: 1px solid var(--line);
-    color: var(--ink);
+    font-size: 1.0625rem;
   }
-  .panel-links a.active {
-    font-weight: 700;
-  }
-  .panel-social {
-    display: flex;
-    gap: 1rem;
-    justify-content: center;
-    margin-top: auto;
-    padding-bottom: 1.5rem;
-  }
+  .panel-links a.active { color: var(--accent); }
+  .panel-social { margin-top: 20px; justify-content: center; gap: 12px; }
+  .panel-social a { display: flex; }
+  .social-links, .social-links a { display: flex; }
 
-  /* When nav is collapsed (overflow) hide inline links and show menu */
-  nav.collapsed .internal-links {
-    display: none;
-  }
-  nav.collapsed .menu-button {
-    display: inline-flex;
-  }
-
-  .social-links,
-  .social-links a {
-    display: flex;
-  }
-
-  @media (max-width: 720px) {
-    .social-links { display: none; }
-    .internal-links { display: none; }
+  @media (max-width: 960px) {
+    .social-links, .internal-links { display: none; }
     .menu-button { display: inline-flex; }
-    .header-tools { gap: 0.65rem; }
+    .header-tools { gap: 6px; }
+    header > nav { min-height: 60px; gap: 8px; }
+    h2 a { padding: 8px 0; border: 0; font-size: 1.125rem; }
+    .header-tools :global(.settings-toggle) { width: 44px; height: 44px; }
   }
 </style>
 
 <script>
-  (() => {
-    const debounce = (fn: (...args: unknown[]) => void, wait = 100) => {
-      let t: ReturnType<typeof setTimeout> | undefined;
-      return (...args: unknown[]) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
+  function bindMenu() {
+    const panel = document.querySelector<HTMLDialogElement>("#navPanel");
+    const toggle = document.getElementById("menuToggle");
+    if (!panel || !toggle) return;
+
+    toggle.onclick = () => {
+      panel.showModal();
+      toggle.setAttribute("aria-expanded", "true");
     };
-
-    function checkOverflow() {
-      const nav = document.querySelector('header > nav');
-      if (!nav) return;
-      const links = nav.querySelector('.internal-links');
-      const toggle = document.getElementById('menuToggle');
-      if (!links || !toggle) return;
-      // if the scroll width exceeds the visible width, we have overflow
-      const isOverflowing = links.scrollWidth > links.clientWidth + 2;
-      if (isOverflowing) {
-        nav.classList.add('collapsed');
-        toggle.setAttribute('aria-expanded', 'false');
-        const hiddenPanel = document.getElementById('navPanel');
-        hiddenPanel?.setAttribute('aria-hidden', 'true');
-        if (hiddenPanel) hiddenPanel.inert = true;
-      } else {
-        nav.classList.remove('collapsed');
+    panel.onclose = () => toggle.setAttribute("aria-expanded", "false");
+    panel.onclick = (event) => {
+      if (!(event.target instanceof Element)) return;
+      if (event.target.closest("a, #panelClose") || event.clientX < panel.getBoundingClientRect().left) {
+        panel.close();
       }
-    }
+    };
+  }
 
-    function togglePanel(open: boolean) {
-      const panel = document.getElementById('navPanel');
-      const toggle = document.getElementById('menuToggle');
-      if (!panel || !toggle) return;
-      if (open) {
-        panel.classList.add('open');
-        panel.inert = false;
-        panel.setAttribute('aria-hidden', 'false');
-        toggle.setAttribute('aria-expanded', 'true');
-        // prevent body scroll while menu is open
-        try { document.body.style.overflow = 'hidden'; } catch (e) {}
-      } else {
-        panel.classList.remove('open');
-        panel.setAttribute('aria-hidden', 'true');
-        panel.inert = true;
-        toggle.setAttribute('aria-expanded', 'false');
-        try { document.body.style.overflow = ''; } catch (e) {}
-      }
-    }
+  function closeMenu() {
+    document.querySelector<HTMLDialogElement>("#navPanel[open]")?.close();
+  }
 
-    window.addEventListener('load', () => {
-      checkOverflow();
-      const toggle = document.getElementById('menuToggle');
-      const panel = document.getElementById('navPanel');
-      if (toggle) {
-        toggle.addEventListener('click', () => {
-          const isOpen = panel?.classList.contains('open');
-          togglePanel(!isOpen);
-        });
-      }
-      // close panel when clicking outside
-      document.addEventListener('click', (e) => {
-        const panelEl = document.getElementById('navPanel');
-        const toggleEl = document.getElementById('menuToggle');
-        if (!panelEl) return;
-        if (!panelEl.classList.contains('open')) return;
-        const target = e.target;
-        if (!(target instanceof Node)) return;
-        if (panelEl.contains(target) || (toggleEl && toggleEl.contains(target))) return;
-        togglePanel(false);
-      });
-
-      // close panel when a link inside it is clicked
-      if (panel) {
-        panel.addEventListener('click', (e) => {
-          const target = e.target;
-          if (target instanceof Element && target.closest('a')) togglePanel(false);
-        });
-      }
-      // close button inside panel
-      const closeBtn = document.getElementById('panelClose');
-      if (closeBtn) closeBtn.addEventListener('click', () => togglePanel(false));
-      // close on ESC
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') togglePanel(false);
-      });
-    });
-
-    // on resize, re-check overflow and close panel if inline nav is visible
-    window.addEventListener('resize', debounce(() => {
-      checkOverflow();
-      const nav = document.querySelector('header > nav');
-      if (!nav) return;
-      if (!nav.classList.contains('collapsed')) {
-        togglePanel(false);
-      }
-    }, 120));
-  })();
+  bindMenu();
+  document.addEventListener("astro:page-load", bindMenu);
+  document.addEventListener("astro:before-swap", closeMenu);
+  window.matchMedia("(max-width: 960px)").addEventListener("change", closeMenu);
 </script>

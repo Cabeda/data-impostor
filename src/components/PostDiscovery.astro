@@ -47,7 +47,7 @@ const topTopics = 5;
   summary { cursor:pointer; }
   .advanced[open] { padding-bottom:8px; }
   .active-filters { display:flex; align-items:center; gap:12px; margin-top:10px; font-size:.8rem; color:var(--muted); }
-  @media(max-width:700px) { .discovery-options { flex-direction:column; gap:14px; } }
+
   aside h2 { font-size:.85rem; }
   .topics,.article-tags,.scope { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
   button,select,input { font:inherit; color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:6px; padding:8px 12px; }
@@ -62,7 +62,27 @@ const topTopics = 5;
   article h2 { font:1.5rem/1.2 var(--font-read); margin:8px 0; } article a { color:var(--ink); text-decoration:none; } article a:hover { color:var(--accent); }
   article p { color:var(--muted); margin:8px 0 14px; }
   .article-tags button { padding:3px 8px; font-size:.75rem; }
-  @media(max-width:700px) { h1 { font-size:2.5rem; } }
+  .archive { overflow-wrap: anywhere; }
+  .active-filters { flex-wrap: wrap; }
+  .topics button, .article-tags button { max-width: 100%; }
+  @media (max-width: 700px) {
+    main { padding: 28px clamp(16px, 5vw, 24px) 72px; }
+    h1 { font-size: 2.5rem; margin: 6px 0 12px; }
+    .intro { font-size: 1.0625rem; line-height: 1.5; }
+    .workspace { margin-top: 20px; }
+    .search-controls { margin: 0 0 8px; }
+    input { font-size: 1rem; padding: 12px 14px; border-radius: 10px; }
+    .discovery-options { flex-direction: column; align-items: stretch; gap: 4px; }
+    .topics { flex: auto; }
+    .topics button, .article-tags button { font-size: .8125rem; min-height: 34px; padding: 5px 10px; }
+    .advanced { font-size: .875rem; }
+    summary { padding: 9px 0; }
+    select { font-size: 1rem; }
+    article { padding: 20px 0; }
+    article h2 { font-size: 1.375rem; line-height: 1.28; }
+    article p { font-size: 1rem; line-height: 1.55; }
+    article p:empty, .article-tags:empty { display: none; }
+  }
 </style>
 <script>
   import { initPostDiscovery } from "../scripts/post-discovery";

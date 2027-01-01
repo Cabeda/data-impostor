@@ -93,9 +93,7 @@ const diary = shelf.find(item => item.kind === "Reading");
         text-shadow: inherit;
         cursor: pointer;
       }
-      @media (prefers-reduced-motion: reduce) {
-        .name-replay { cursor: default; }
-      }
+      .ink[data-erasing] [data-erased] { opacity: 0; }
       .home-title .ink {
         display: inline-block;
         white-space: nowrap;
@@ -126,7 +124,6 @@ const diary = shelf.find(item => item.kind === "Reading");
         .ink[data-erasing] .ink-char::after {
           animation: none;
         }
-        .ink[data-erasing] [data-erased] { opacity: 0; }
         .ink[data-erasing][data-caret]::before,
         .ink[data-erasing] [data-caret]::after { opacity: 1; }
         .ink-char:last-child::after {
@@ -363,14 +360,14 @@ const diary = shelf.find(item => item.kind === "Reading");
       document.addEventListener("click", async event => {
         if (!(event.target instanceof Element)) return;
         const ink = event.target.closest(".name-replay")?.querySelector<HTMLElement>(".ink");
-        if (!ink || ink.hasAttribute("data-erasing") || reducedMotion.matches) return;
+        if (!ink || ink.hasAttribute("data-erasing")) return;
         const letters = Array.from(ink.querySelectorAll<HTMLElement>(".ink-char"));
         let remaining = letters.filter(letter => getComputedStyle(letter).opacity === "1").length;
         ink.setAttribute("data-erasing", "");
         letters.slice(remaining).forEach(letter => letter.setAttribute("data-erased", ""));
 
         try {
-          while (remaining > 0 && ink.isConnected && !reducedMotion.matches) {
+          while (remaining > 0 && ink.isConnected) {
             const letter = letters[remaining - 1];
             letter.setAttribute("data-caret", "");
             await wait(letter.textContent === " " ? 110 : 45);
@@ -379,7 +376,15 @@ const diary = shelf.find(item => item.kind === "Reading");
             remaining--;
           }
           ink.setAttribute("data-caret", "");
-          if (ink.isConnected && !reducedMotion.matches) await wait(140);
+          if (ink.isConnected) await wait(140);
+          // With reduced motion, only a deliberate press reveals letters, without a moving caret.
+          if (reducedMotion.matches) {
+            for (const letter of letters) {
+              if (!ink.isConnected) break;
+              letter.removeAttribute("data-erased");
+              await wait(letter.textContent === " " ? 130 : 70);
+            }
+          }
         } finally {
           ink.removeAttribute("data-caret");
           letters.forEach(letter => letter.removeAttribute("data-erased"));
